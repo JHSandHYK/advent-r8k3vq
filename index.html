@@ -176,6 +176,19 @@ body[data-bg="wall"] nav.tabs a{border-color:#c9b48d}
 body[data-bg="wall"] nav.tabs a[aria-current="page"]{background:var(--pine);color:#fff;border-color:var(--pine)}
 #snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
 .door .dch{font:700 clamp(15px,3.6vw,24px)/1 var(--body)}
+.cstk{height:22px;width:auto;max-width:44px;object-fit:contain;margin-left:2px;vertical-align:middle}
+.pchip{white-space:nowrap}
+.where{background:var(--paper2);border-radius:10px;padding:10px 12px;display:grid;gap:8px}
+.mini{width:30px;height:30px;object-fit:contain;flex:none}
+.mini.big{width:44px;height:44px}
+.hint.strong{color:var(--red-d);font-weight:700}
+.pl{font-size:14px;flex:1}
+.placed-list{display:grid;gap:6px;border-top:1px dashed #e3d5b9;padding-top:8px}
+.ebtn.ghost2{background:transparent;border-color:transparent;text-decoration:underline;color:var(--mute)}
+.door.pickable .flap{box-shadow:inset 0 0 0 3px var(--sub),0 0 0 3px #fff8}
+@media (prefers-reduced-motion:no-preference){.door.pickable{animation:wig 1.2s ease-in-out infinite}}
+@keyframes wig{0%,100%{transform:rotate(0)}50%{transform:rotate(-1.5deg)}}
+.capturing .door.pickable{animation:none}
 .dstk{display:block;width:22px;height:22px;object-fit:contain;margin:2px auto 0;pointer-events:none}
 .dstk.inl{display:inline-block;vertical-align:-5px;margin:0 0 0 4px;width:24px;height:24px}
 .li .d .dstk{width:26px;height:26px}
@@ -631,7 +644,7 @@ function renderShelf(){
 function seeded(seed){ let h = 2166136261; for (const ch of String(seed)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 10000) / 10000; }; }
 function shuffled(arr, seed){ const r = seeded(seed), a = arr.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 let cur = null;
-const ui = { edit:false, tab:'color', target:'all', sel:-1, list:false };
+const ui = { edit:false, tab:'color', target:'all', sel:-1, list:false, pick:null, pickDay:false };
 const STK = 'snl-stickers-v1', BG = 'snl-bg-v1', SNOW = 'snl-snow-v1';
 const MOTIFS = ['별','눈꽃','하트','종','리본','달','나뭇잎','깃털','불꽃','발자국'];
 const BGS = [['pine','전나무 숲'],['night','창밖 밤하늘'],['wood','나무 선반'],['wall','크림 벽지']];
@@ -686,13 +699,15 @@ function renderCal(id, listMode){
   const grid = `<div class="grid">${order.map(n => {
       const o = opened.has(n), lk = !o && isLocked(n), td = inDec && n === today && !o;
       const tg = ui.edit && ui.tab === 'door' && ui.target === n;
-      return `<button type="button" class="door${o ? ' open' : ''}${lk ? ' locked' : ''}${td ? ' today' : ''}${tg ? ' target' : ''}" data-day="${n}" aria-label="${n}일${o ? ', 열림' : lk ? ', 아직 열 수 없음' : ''}">
+      const pk = ui.edit && ui.pickDay;
+      return `<button type="button" class="door${o ? ' open' : ''}${lk ? ' locked' : ''}${td ? ' today' : ''}${tg ? ' target' : ''}${pk ? ' pickable' : ''}" data-day="${n}" aria-label="${n}일${o ? ', 열림' : lk ? ', 아직 열 수 없음' : ''}">
         <span class="inside"><b>${n}일</b>${o ? dayStk(n) + symHtml(n) : ''}</span>
         <span class="flap"><span class="n">${n}</span>${faceHtml(decorOf(ov, n, c), th.sub)}</span>
       </button>`; }).join('')}</div>`;
   const tag = (a, label) => a ? `<div class="w" style="color:${inkOf(a.color)}">${esc(a.sym)} ${esc(label || a.name)}</div>` : (label ? `<div class="w">${esc(label)}</div>` : '');
   const list = `<div class="list">${days.map(d => { const a = authorOf(d); return `<div class="li" style="--pcol:${a ? inkOf(a.color) : 'transparent'}"><div class="d">${d.n}${dayStk(d.n)}</div><div>${tag(a, d.f['쓴 사람'])}<p>${esc(d.f['쪽지'] || '')}</p></div>${d.f['반응'] ? `<div class="re" style="color:${inkOf(ps.npc.color)}">${esc(ps.npc.sym)} ${esc(d.f['반응'])}</div>` : ''}</div>`; }).join('')}</div>`;
-  const chips = `<div class="pchips">${[ps.npc, ps.pc].map(p => `<span class="pchip"><i style="background:${p.color}">${esc(p.sym)}</i>${esc(p.name)}</span>`).join('')}</div>`;
+  const chipStk = k => { const id2 = ov.chipStk && ov.chipStk[k]; const st = id2 && lib.find(x => x.id === id2); return st ? `<img class="cstk" src="${st.data}" alt="">` : ''; };
+  const chips = `<div class="pchips">${[['npc', ps.npc], ['pc', ps.pc]].map(([k, p]) => `<span class="pchip"><i style="background:${p.color}">${esc(p.sym)}</i>${esc(p.name)}${chipStk(k)}</span>`).join('')}</div>`;
   const placed = (ov.placed || []);
   const layer = `<div class="stk-layer">${placed.map((p, i) => { const s = lib.find(x => x.id === p.sid); return s ? `<img class="stk${ui.edit && ui.sel === i ? ' sel' : ''}" data-i="${i}" src="${s.data}" alt="" draggable="false" style="left:${p.x}%;top:${p.y}%;width:${p.s}%;transform:translate(-50%,-50%) rotate(${p.r}deg)">` : ''; }).join('')}</div>`;
 
@@ -710,14 +725,33 @@ function renderCal(id, listMode){
       <div class="erow"><span>문양</span><div class="mot">${MOTIFS.map(m => `<button type="button" data-dmotif="${m}" aria-label="${m}">${motifSvg(m, '#5a4636')}</button>`).join('')}</div></div>
       <div class="erow"><span>글자</span><input type="text" id="dchar" maxlength="4" placeholder="★" aria-label="문에 쓸 글자"><button type="button" class="ebtn" id="dchar-apply">적용</button><small>이모지도 돼요</small></div>
       <div class="erow"><span>내 스티커</span></div>${thumbs('data-dstk')}
-      ${ui.target === 'all' ? '' : `<div class="erow"><span>날짜 아래</span><small>${ui.target}일 날짜 밑에 붙는 작은 스티커예요. 문을 열었을 때, 쪽지 모아 보기와 쪽지 창에서 보여요.</small></div>${thumbs('data-daystk')}${ov.dayStk && ov.dayStk[ui.target] ? `<div class="erow"><button type="button" class="ebtn" id="daystk-off">날짜 스티커 떼기</button></div>` : ''}`}
       <div class="erow"><button type="button" class="ebtn" id="door-reset">${ui.target === 'all' ? '문 무늬 전부 원래대로' : '이 칸 원래대로'}</button></div>`;
   const selP = ui.sel >= 0 ? placed[ui.sel] : null;
+  const pickSt = ui.pick && lib.find(x => x.id === ui.pick);
+  const daySet = Object.entries(ov.dayStk || {}).filter(([, sid]) => lib.some(x => x.id === sid)).sort((x, y) => x[0] - y[0]);
+  const stImg = sid => { const st = lib.find(x => x.id === sid); return st ? `<img class="mini" src="${st.data}" alt="">` : ''; };
   const tabStk = `
-      <div class="erow"><label class="ebtn up">+ 스티커 올리기<input type="file" id="stkfile" accept="image/*" multiple hidden></label><small>PNG처럼 배경이 투명한 그림이 제일 예뻐요. 작게 줄여서 이 브라우저에만 저장돼요.</small></div>
-      <p class="hint">스티커를 누르면 캘린더 가운데에 붙어요. 붙은 스티커는 끌어서 옮겨요.</p>
-      ${thumbs('data-place', s => `<button type="button" class="del" data-libdel="${s.id}" aria-label="스티커 지우기">×</button>`)}
-      <div class="erow"><span>고른 스티커</span>${[['small','작게'],['big','크게'],['rl','↺'],['rr','↻'],['front','맨 앞으로'],['remove','떼기']].map(([a, l]) => `<button type="button" class="ebtn" data-sact="${a}"${selP ? '' : ' disabled'}>${l}</button>`).join('')}</div>`;
+      <div class="erow"><label class="ebtn up">+ 스티커 올리기<input type="file" id="stkfile" accept="image/*" multiple hidden></label><small>배경이 투명한 PNG가 제일 예뻐요. 자리에 맞게 크기가 저절로 맞춰져요.</small></div>
+      ${pickSt ? `<div class="where">
+          <div class="erow"><img class="mini big" src="${pickSt.data}" alt=""><b>어디에 붙일까요?</b></div>
+          ${ui.pickDay ? `<p class="hint strong">캘린더에서 스티커를 붙일 문을 눌러 주세요.</p>` : ''}
+          <div class="erow">
+            <button type="button" class="ebtn" data-where="npc">${esc(ps.npc.name)} 옆</button>
+            <button type="button" class="ebtn" data-where="pc">${esc(ps.pc.name)} 옆</button>
+            <button type="button" class="ebtn${ui.pickDay ? ' on' : ''}" data-where="day">문 아래</button>
+            <button type="button" class="ebtn" data-where="free">자유롭게</button>
+            <button type="button" class="ebtn ghost2" data-where="cancel">그만두기</button>
+          </div></div>`
+        : `<p class="hint">붙일 스티커를 눌러 고르세요.</p>`}
+      ${thumbs('data-pick', s2 => `<button type="button" class="del" data-libdel="${s2.id}" aria-label="스티커 지우기">×</button>`)}
+      <div class="placed-list">
+        <div class="erow"><span>붙인 자리</span></div>
+        ${[['npc', ps.npc.name], ['pc', ps.pc.name]].map(([k, nm]) => ov.chipStk && ov.chipStk[k] && lib.some(x => x.id === ov.chipStk[k]) ? `<div class="erow">${stImg(ov.chipStk[k])}<span class="pl">${esc(nm)} 옆</span><button type="button" class="ebtn" data-unchip="${k}">떼기</button></div>` : '').join('')}
+        ${daySet.map(([n, sid]) => `<div class="erow">${stImg(sid)}<span class="pl">${n}일 문 아래</span><button type="button" class="ebtn" data-unday="${n}">떼기</button></div>`).join('')}
+        ${placed.length ? `<div class="erow"><span class="pl">자유 스티커 ${placed.length}장</span><small>캘린더에서 눌러 고른 뒤 아래 버튼으로 다듬어요.</small></div>
+        <div class="erow">${[['small','작게'],['big','크게'],['rl','↺'],['rr','↻'],['front','맨 앞으로'],['remove','떼기']].map(([a2, l]) => `<button type="button" class="ebtn" data-sact="${a2}"${selP ? '' : ' disabled'}>${l}</button>`).join('')}</div>` : ''}
+        ${!(ov.chipStk && (ov.chipStk.npc || ov.chipStk.pc)) && !daySet.length && !placed.length ? `<p class="hint">아직 붙인 스티커가 없어요.</p>` : ''}
+      </div>`;
   const bg = load(BG, 'pine'), snow = !!load(SNOW, false);
   const tabBg = `
       <div class="erow"><span>배경</span>${BGS.map(([k, l]) => `<button type="button" class="ebtn${bg === k ? ' on' : ''}" data-bg="${k}">${l}</button>`).join('')}</div>
@@ -760,6 +794,7 @@ function renderCal(id, listMode){
   document.querySelectorAll('.door').forEach(b => b.onclick = () => {
     const n = +b.dataset.day;
     if (ui.edit && ui.tab === 'door'){ ui.target = n; rerender(); return; }
+    if (ui.edit && ui.tab === 'stk' && ui.pick && ui.pickDay){ const sid = ui.pick; putStyleObj(rec.id, o => { o.dayStk = o.dayStk || {}; o.dayStk[n] = sid; }); ui.pick = null; ui.pickDay = false; rerender(); toast(`${n}일 문 아래에 붙였어요.`); return; }
     if (b.classList.contains('locked')){ toast(`${n}일은 아직이에요. 오늘은 ${today}일!`); return; }
     const set = openedOf(rec.id); const first = !set.has(n); set.add(n); setOpened(rec.id, set);
     b.classList.add('open'); b.classList.remove('today');
@@ -767,7 +802,7 @@ function renderCal(id, listMode){
     $('.count').textContent = `${set.size} / ${days.length}칸 열었어요`;
     setTimeout(() => showNote(n, first && set.size === days.length), first ? 380 : 0);
   });
-  $('#editbtn').onclick = () => { ui.edit = !ui.edit; ui.sel = -1; rerender(); };
+  $('#editbtn').onclick = () => { ui.edit = !ui.edit; ui.sel = -1; ui.pick = null; ui.pickDay = false; rerender(); };
   $('#lock').onclick = () => { save(LOCK, !lock); rerender(); toast(!lock ? (inDec ? '12월 오늘 날짜까지만 열 수 있어요.' : '12월이 되면 날짜대로만 열려요.') : '아무 날이나 열 수 있어요.'); };
   $('#listmode').onclick = () => renderCal(id, !listMode);
   $('#shot').onclick = () => capture($('#calbox'), (c.cal['이름'] || '캘린더'));
@@ -780,7 +815,7 @@ function renderCal(id, listMode){
   };
   if (!ui.edit) return;
 
-  document.querySelectorAll('[data-etab]').forEach(b => b.onclick = () => { ui.tab = b.dataset.etab; if (ui.tab !== 'door') ui.target = 'all'; rerender(); });
+  document.querySelectorAll('[data-etab]').forEach(b => b.onclick = () => { ui.tab = b.dataset.etab; if (ui.tab !== 'door') ui.target = 'all'; ui.pick = null; ui.pickDay = false; rerender(); });
   const ed = $('#edit');
   // 색·기호
   let lastSym = null;
@@ -798,8 +833,6 @@ function renderCal(id, listMode){
   ed.querySelectorAll('[data-tgt]').forEach(b => b.onclick = () => { ui.target = 'all'; rerender(); });
   ed.querySelectorAll('[data-dmotif]').forEach(b => b.onclick = () => { setDoor({ type:'motif', value:b.dataset.dmotif }); rerender(); });
   ed.querySelectorAll('[data-dstk]').forEach(b => b.onclick = () => { setDoor({ type:'img', value:b.dataset.dstk }); rerender(); });
-  ed.querySelectorAll('[data-daystk]').forEach(b => b.onclick = () => { putStyleObj(rec.id, o => { o.dayStk = o.dayStk || {}; o.dayStk[ui.target] = b.dataset.daystk; }); rerender(); toast(`${ui.target}일 날짜 아래에 붙였어요.`); });
-  const dso = $('#daystk-off'); if (dso) dso.onclick = () => { putStyleObj(rec.id, o => { if (o.dayStk) delete o.dayStk[ui.target]; }); rerender(); };
   const dca = $('#dchar-apply'); if (dca) dca.onclick = () => { const v2 = $('#dchar').value.trim(); if (!v2){ toast('문에 쓸 글자를 적어 주세요.'); return; } setDoor({ type:'char', value:v2 }); rerender(); };
   const dr = $('#door-reset'); if (dr) dr.onclick = () => { putStyleObj(rec.id, o => { if (ui.target === 'all'){ delete o.door; delete o.doors; } else if (o.doors) delete o.doors[ui.target]; }); rerender(); };
   // 스티커
@@ -811,10 +844,22 @@ function renderCal(id, listMode){
     if (!trySave(STK, list2)){ toast('저장 공간이 가득 찼어요. 안 쓰는 스티커를 지워 주세요.'); return; }
     toast(`스티커 ${added}장을 올렸어요.`); rerender();
   };
-  ed.querySelectorAll('[data-place]').forEach(b => b.onclick = () => {
-    putStyleObj(rec.id, o => { o.placed = o.placed || []; o.placed.push({ sid:b.dataset.place, x:50, y:50, s:18, r:0 }); ui.sel = o.placed.length - 1; });
-    rerender(); toast('스티커를 붙였어요. 끌어서 옮겨 보세요.');
+  ed.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { ui.pick = b.dataset.pick; ui.pickDay = false; rerender(); });
+  ed.querySelectorAll('[data-where]').forEach(b => b.onclick = () => {
+    const w2 = b.dataset.where, sid = ui.pick;
+    if (w2 === 'cancel'){ ui.pick = null; ui.pickDay = false; rerender(); return; }
+    if (w2 === 'day'){ ui.pickDay = true; rerender(); toast('스티커를 붙일 문을 눌러 주세요.'); return; }
+    if (w2 === 'npc' || w2 === 'pc'){ putStyleObj(rec.id, o => { o.chipStk = o.chipStk || {}; o.chipStk[w2] = sid; }); toast(`${w2 === 'npc' ? ps.npc.name : ps.pc.name} 옆에 붙였어요.`); }
+    if (w2 === 'free'){
+      const bw = $('#calbox').getBoundingClientRect().width || 360;
+      const size = Math.max(8, Math.min(30, 84 / bw * 100));
+      putStyleObj(rec.id, o => { o.placed = o.placed || []; o.placed.push({ sid, x:50, y:50, s:+size.toFixed(1), r:0 }); ui.sel = o.placed.length - 1; });
+      toast('끌어서 옮겨 보세요.');
+    }
+    ui.pick = null; ui.pickDay = false; rerender();
   });
+  ed.querySelectorAll('[data-unchip]').forEach(b => b.onclick = () => { putStyleObj(rec.id, o => { if (o.chipStk) delete o.chipStk[b.dataset.unchip]; }); rerender(); });
+  ed.querySelectorAll('[data-unday]').forEach(b => b.onclick = () => { putStyleObj(rec.id, o => { if (o.dayStk) delete o.dayStk[b.dataset.unday]; }); rerender(); });
   ed.querySelectorAll('[data-libdel]').forEach(b => b.onclick = () => {
     if (!b.dataset.armed){ b.dataset.armed = '1'; b.textContent = '?'; setTimeout(() => { if (b.isConnected){ delete b.dataset.armed; b.textContent = '×'; } }, 2500); return; }
     trySave(STK, stickers().filter(s => s.id !== b.dataset.libdel)); ui.sel = -1; rerender(); toast('스티커를 지웠어요.');
@@ -953,7 +998,7 @@ function showImage(url, name){
 
 /* 내보내기 · 불러오기 */
 function exportCal(rec, ov){
-  const ids = new Set([...(ov.placed || []).map(p => p.sid), ...Object.values(ov.doors || {}).filter(d => d.type === 'img').map(d => d.value), ...(ov.door && ov.door.type === 'img' ? [ov.door.value] : []), ...Object.values(ov.dayStk || {})]);
+  const ids = new Set([...(ov.placed || []).map(p => p.sid), ...Object.values(ov.doors || {}).filter(d => d.type === 'img').map(d => d.value), ...(ov.door && ov.door.type === 'img' ? [ov.door.value] : []), ...Object.values(ov.dayStk || {}), ...Object.values(ov.chipStk || {})]);
   const data = { format:'snl-calendar', version:1, rec:{ v:rec.v, raw:rec.raw, created:rec.created }, style:ov, opened:[...openedOf(rec.id)], stickers:stickers().filter(s => ids.has(s.id)) };
   const blob = new Blob([JSON.stringify(data)], { type:'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
@@ -1008,7 +1053,7 @@ function route(){
   const h = location.hash || '#menu';
   $('#modal').hidden = true; $('#finale').hidden = true; $('#imgview').hidden = true;
   const m = h.match(/^#cal-(\w+)$/);
-  if (!m || (cur && cur.rec && cur.rec.id !== m[1])) { ui.edit = false; ui.sel = -1; ui.target = 'all'; ui.list = false; }
+  if (!m || (cur && cur.rec && cur.rec.id !== m[1])) { ui.edit = false; ui.sel = -1; ui.target = 'all'; ui.list = false; ui.pick = null; ui.pickDay = false; }
   const tab = m ? 'shelf' : h.startsWith('#new') ? 'new' : h === '#shelf' ? 'shelf' : 'home';
   document.querySelectorAll('nav.tabs a').forEach(a => { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (m) renderCal(m[1]);
